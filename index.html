@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>🏆 하길 버저 🏆</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700;900&display=swap');
+        
+        :root {
+            --bg-color: #f4f6f8;
+            --point-pink: #eb8f9e;
+            --point-blue: #007bff;
+            --buzzer-red: #f21d37; 
+            --buzzer-light-red: #ff5e78; 
+            --text-main: #333333;
+        }
+
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: var(--bg-color);
+            background-image: radial-gradient(#d0d0d0 1px, transparent 1px);
+            background-size: 20px 20px;
+            margin: 0; padding: 0;
+            display: flex; justify-content: center; align-items: flex-start;
+            min-height: 100vh; width: 100%; overflow-x: hidden;
+        }
+
+        .container {
+            width: 100%; max-width: 600px; padding: 40px 15px;
+            text-align: center; display: flex; flex-direction: column; align-items: center; box-sizing: border-box;
+        }
+
+        .main-title {
+            font-family: 'Jua', sans-serif; font-size: 60px; color: #f7b11c;
+            text-shadow: 2px 2px 0px #000, -2px -2px 0px #000, 2px -2px 0px #000, -2px 2px 0px #000;
+            margin: 0 0 10px; word-break: keep-all;
+        }
+        
+        @media screen and (max-width: 480px) { .main-title { font-size: 45px; } }
+
+        .sub-title { font-size: 18px; color: #555; margin: 0 0 40px; font-weight: bold; }
+
+        .card {
+            background: white; border-radius: 20px; padding: 30px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.08); border: 2px solid #333;
+            width: 100%; box-sizing: border-box; margin: 0 auto;
+        }
+        .input-group { border: 3px solid var(--point-pink); border-radius: 15px; padding: 5px; margin-bottom: 25px; display: flex; width: 100%; box-sizing: border-box;}
+        input[type="text"] { flex: 1; padding: 15px; border: none; font-size: 20px; text-align: center; outline: none; width: 100%;}
+        .btn-enter {
+            background-color: #f2a2b0; color: white; border: none; padding: 18px;
+            border-radius: 15px; font-weight: bold; font-size: 22px; width: 100%;
+            cursor: pointer; box-shadow: 0 5px 0 #d98696; display: block;
+        }
+
+        #quiz-sec { width: 100%; text-align: center; display: flex; flex-direction: column; align-items: center; }
+        
+        #status-bar {
+            position: fixed; top: 15px; left: 50%; transform: translateX(-50%);
+            background: white; border-radius: 30px; padding: 10px 20px;
+            display: flex; justify-content: space-between; width: 90%; max-width: 450px;
+            border: 2px solid #eee; box-shadow: 0 5px 15px rgba(0,0,0,0.05); z-index: 100; box-sizing: border-box;
+        }
+        .team-display { font-family: 'Jua', sans-serif; font-size: 20px; color: var(--point-blue); }
+        
+        #status-msg-box { width: 100%; text-align: center; margin-top: 80px; }
+        #status-msg {
+            background-color: #fde8eb; color: #d93d56;
+            padding: 12px 25px; border-radius: 30px; font-weight: bold; font-size: 20px; display: inline-block;
+        }
+
+        #buzzer {
+            width: 320px; height: 320px; margin: 50px auto 0;
+            background: radial-gradient(circle, var(--buzzer-light-red), var(--buzzer-red));
+            border-radius: 50%; border: 18px solid white; color: white;
+            font-size: 65px; font-weight: 900; font-family: 'Noto Sans KR', sans-serif;
+            cursor: pointer; box-shadow: 0 15px 35px rgba(242, 29, 55, 0.5); 
+            transition: 0.1s; text-shadow: 2px 2px 5px rgba(0,0,0,0.2); 
+            display: none; outline: none; -webkit-tap-highlight-color: transparent;
+        }
+        
+        @media screen and (max-width: 360px) { #buzzer { width: 280px; height: 280px; font-size: 55px; } }
+
+        #buzzer:active { transform: translateY(10px) scale(0.97); box-shadow: 0 5px 15px rgba(242, 29, 55, 0.5); }
+        #buzzer:disabled { background: #f0f0f0 !important; border-color: #ddd !important; color: #ccc !important; box-shadow: none !important; text-shadow: none !important;}
+
+        /* 관리자 화면 스타일 */
+        #admin-view { width: 100%; text-align: center; display: none; padding-bottom: 150px; }
+        .admin-section-title {
+            font-family: 'Jua', sans-serif; font-size: 35px; color: var(--point-blue);
+            margin: 40px 0 20px; background: white; padding: 10px; border-radius: 15px; border: 2px solid #333;
+        }
+        .rank-item {
+            background: white; margin-bottom: 15px; padding: 20px; border-radius: 20px;
+            display: flex; justify-content: space-between; align-items: center;
+            border: 2px solid #333; box-shadow: 5px 5px 0px rgba(0,0,0,0.1);
+        }
+        .rank-name { font-size: 28px; font-weight: 900; font-family: 'Jua', sans-serif; flex: 1; text-align: left; }
+        
+        /* 버튼 그룹 */
+        .admin-btn-group { display: flex; gap: 8px; }
+        .star-add-btn { background: #ffd166; border: 2px solid #333; padding: 10px; border-radius: 10px; font-weight: bold; cursor: pointer; font-size: 16px; }
+        .star-sub-btn { background: #f8f9fa; border: 2px solid #333; padding: 10px; border-radius: 10px; font-weight: bold; cursor: pointer; font-size: 16px; color: #333; }
+        
+        .stat-grid { background: white; border-radius: 20px; border: 2px solid #333; padding: 10px; width: 100%; box-sizing: border-box; }
+        .stat-row { display: flex; justify-content: space-between; padding: 12px 20px; border-bottom: 1px dashed #ccc; font-size: 20px; font-weight: bold; }
+
+        .admin-controls {
+            position: fixed; bottom: 0; left: 0; width: 100%; background: white; padding: 20px; border-top: 3px solid #333;
+            display: flex; justify-content: center; gap: 15px; box-sizing: border-box; z-index: 200;
+        }
+        .btn-reset { background: var(--point-blue); color: white; border: none; padding: 15px 35px; border-radius: 15px; font-size: 20px; font-weight: bold; cursor: pointer; }
+        .btn-clear { background: #666; color: white; border: none; padding: 15px 20px; border-radius: 15px; font-size: 14px; cursor: pointer; }
+
+        .admin-trigger { position: fixed; bottom: 0; left: 0; width: 50px; height: 50px; background: transparent; cursor: pointer; z-index: 1000; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div id="login-sec">
+            <h1 class="main-title">하길 버저</h1>
+            <p class="sub-title">누가 가장 먼저 정답을 외칠까요?</p>
+            <div class="card">
+                <h2 style="font-family:'Jua'; color:var(--point-pink); font-size:30px; margin-top:0;">준비하기</h2>
+                <div class="input-group">
+                    <input type="text" id="userName" placeholder="모둠명 또는 이름 입력" maxlength="12">
+                </div>
+                <button onclick="enter()" class="btn-enter">입장하기</button>
+            </div>
+        </div>
+
+        <div id="quiz-sec" style="display:none;">
+            <div id="status-bar">
+                <div style="display:flex; align-items:center;"><div style="width:10px; height:10px; background:#28a745; border-radius:50%; margin-right:6px;"></div><b>연결</b></div>
+                <div id="my-name-display" class="team-display"></div>
+            </div>
+            <div id="status-msg-box"><div id="status-msg">문제를 잘 듣고 누르세요!</div></div>
+            <button id="buzzer" onclick="push()">PUSH!</button>
+        </div>
+
+        <div id="admin-view">
+            <h1 class="main-title" style="font-size:50px;">선생님 모드</h1>
+            <div class="admin-section-title">🥇 실시간 순위</div>
+            <div id="rankList"></div>
+            <div class="admin-section-title">📊 전체 별점 현황</div>
+            <div id="allStats" class="stat-grid"></div>
+            <div class="admin-controls">
+                <button class="btn-reset" onclick="resetBuzzerOnly()">다음 문제 리셋</button>
+                <button class="btn-clear" onclick="resetEverything()">전체 초기화</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="admin-trigger" onclick="openAdmin()"></div>
+
+<script>
+    const firebaseConfig = { databaseURL: "https://button-1c6a2-default-rtdb.firebaseio.com/" };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    
+    let myName = "";
+    let userRef = null;
+    let hasExploded = false;
+
+    function enter() {
+        const inputName = document.getElementById('userName').value.trim();
+        if(!inputName) return alert("이름을 입력하세요!");
+        myName = inputName;
+        userRef = db.ref('users/' + myName);
+        document.getElementById('login-sec').style.display = 'none';
+        document.getElementById('quiz-sec').style.display = 'block';
+        document.getElementById('buzzer').style.display = 'block'; 
+        document.getElementById('my-name-display').innerText = myName;
+
+        userRef.update({ name: myName, stars: 0, pressedTime: 0 });
+
+        userRef.on('value', (s) => {
+            const data = s.val();
+            if(!data) { location.reload(); return; }
+            const b = document.getElementById('buzzer');
+            const m = document.getElementById('status-msg');
+            b.disabled = (data.pressedTime > 0);
+            if(data.pressedTime === 0) {
+                m.innerText = "문제를 잘 듣고 누르세요!";
+                m.style.backgroundColor = "#fde8eb"; m.style.color = "#d93d56";
+                hasExploded = false;
+            } else {
+                m.innerText = "전송 완료! 대기 중...";
+                m.style.backgroundColor = "#eee"; m.style.color = "#999";
+                checkFirstPlace();
+            }
+        });
+    }
+
+    function push() { 
+        if(!userRef || document.getElementById('buzzer').disabled) return;
+        userRef.update({ pressedTime: firebase.database.ServerValue.TIMESTAMP }); 
+    }
+
+    function checkFirstPlace() {
+        db.ref('users').orderByChild('pressedTime').startAt(1).limitToFirst(1).once('value', (snap) => {
+            snap.forEach((child) => {
+                if(child.key === myName && !hasExploded) {
+                    confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+                    document.getElementById('status-msg').innerText = "🥇 당신이 1등입니다!";
+                    document.getElementById('status-msg').style.backgroundColor = "#fff3cd";
+                    document.getElementById('status-msg').style.color = "#856404";
+                    hasExploded = true;
+                }
+            });
+        });
+    }
+
+    function openAdmin() {
+        if(prompt("비밀번호") === "hgms") {
+            document.getElementById('login-sec').style.display = 'none';
+            document.getElementById('quiz-sec').style.display = 'none';
+            document.getElementById('admin-view').style.display = 'block';
+            startAdminSync();
+        }
+    }
+
+    function startAdminSync() {
+        db.ref('users').on('value', (snapshot) => {
+            const rDiv = document.getElementById('rankList');
+            const sDiv = document.getElementById('allStats');
+            rDiv.innerHTML = ""; sDiv.innerHTML = "";
+            const users = [];
+            snapshot.forEach(s => { if(s.val().name) users.push(s.val()); });
+            const rankers = users.filter(u => u.pressedTime > 0).sort((a, b) => a.pressedTime - b.pressedTime);
+            rankers.slice(0, 5).forEach((u, i) => {
+                const m = ["🥇", "🥈", "🥉", "4th", "5th"];
+                rDiv.innerHTML += `
+                    <div class="rank-item">
+                        <span class="rank-name">${m[i] || ''} ${u.name}</span>
+                        <div class="admin-btn-group">
+                            <button class="star-add-btn" onclick="updateScore('${u.name}', 1)">⭐ +1</button>
+                            <button class="star-sub-btn" onclick="updateScore('${u.name}', -1)">💀 -1</button>
+                        </div>
+                    </div>`;
+            });
+            users.sort((a, b) => (b.stars || 0) - (a.stars || 0)).forEach(u => {
+                sDiv.innerHTML += `<div class="stat-row"><span>${u.name}</span><span style="color:#e67e22">⭐ ${u.stars || 0}</span></div>`;
+            });
+        });
+    }
+
+    function updateScore(n, val) { db.ref('users/' + n + '/stars').transaction(s => (s || 0) + val); }
+    function resetBuzzerOnly() {
+        db.ref('users').once('value', snapshot => { snapshot.forEach(c => c.ref.update({ pressedTime: 0 })); });
+    }
+    function resetEverything() {
+        if(confirm("기록을 모두 지울까요?")) db.ref('users').remove().then(() => location.reload());
+    }
+</script>
+</body>
+</html>
